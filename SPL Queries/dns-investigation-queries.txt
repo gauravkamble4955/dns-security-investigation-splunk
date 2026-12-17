@@ -1,0 +1,129 @@
+# DNS Security Investigation — Splunk SPL Queries
+
+**Project:** DNS Log Analysis — DNS Security Investigation with Splunk SIEM  
+**Role:** SOC Analyst L1  
+**Dataset:** Indian Cyber Club DNS logs  
+**Splunk Index:** `main`  
+**Sourcetype:** `ICC_DNS`
+
+---
+
+## 1. Total DNS Events
+
+```spl
+index=main sourcetype=ICC_DNS
+| stats count
+```
+
+## 2. Top 20 Queried DNS Names
+
+```spl
+index=main sourcetype=ICC_DNS
+| rex field=_raw "^\S+\s+\S+\s+\S+\s+\S+\s+\S+\s+\S+\s+\S+\s+\S+\s+(?<query_name>\S+)"
+| stats count by query_name
+| sort - count
+| head 20
+```
+
+## 3. Top 20 DNS Clients
+
+```spl
+index=main sourcetype=ICC_DNS
+| rex field=_raw "^\S+\s+\S+\s+(?<client_ip>\S+)"
+| stats count by client_ip
+| sort - count
+| head 20
+```
+
+## 4. DNS Query Types
+
+```spl
+index=main sourcetype=ICC_DNS
+| rex field=_raw "^(?<timestamp>\S+)\s+(?<uid>\S+)\s+(?<client_ip>\S+)\s+(?<client_port>\S+)\s+(?<dns_server>\S+)\s+(?<dns_port>\S+)\s+(?<protocol>\S+)\s+(?<transaction_id>\S+)\s+(?<query_name>.*?)\s+(?<query_class>\d+)\s+(?<query_class_name>\S+)\s+(?<query_type>\d+)\s+(?<query_type_name>\S+)\s+(?<rtt>\S+)\s+(?<response_code>\S+)"
+| stats count by query_type_name
+| sort - count
+```
+
+## 5. DNS Response Codes
+
+```spl
+index=main sourcetype=ICC_DNS
+| rex field=_raw "^(?:\S+\s+){14}(?<response_code>\S+)"
+| stats count by response_code
+| sort - count
+```
+
+## 6. DNS Query Activity Over Time
+
+```spl
+index=main sourcetype=ICC_DNS
+| rex field=_raw "^(?<timestamp>\S+)"
+| eval _time=tonumber(timestamp)
+| timechart span=1h count
+```
+
+## 7. Top Client and Domain Combinations
+
+```spl
+index=main sourcetype=ICC_DNS
+| rex field=_raw "^\S+\s+\S+\s+(?<client_ip>\S+)"
+| rex field=_raw "^\S+\s+\S+\s+\S+\s+\S+\s+\S+\s+\S+\s+\S+\s+(?<query_name>\S+)"
+| stats count as queries by client_ip query_name
+| sort - queries
+| head 20
+```
+
+## 8. Rare DNS Query Names
+
+```spl
+index=main sourcetype=ICC_DNS
+| rex field=_raw "^\S+\s+\S+\s+\S+\s+\S+\s+\S+\s+\S+\s+\S+\s+\S+\s+(?<query_name>\S+)"
+| rare limit=20 query_name
+```
+
+## 9. Total NXDOMAIN Events
+
+```spl
+index=main sourcetype=ICC_DNS
+| rex field=_raw "^(?:\S+\s+){14}(?<response_code>\S+)"
+| search response_code="NXDOMAIN"
+| stats count
+```
+
+## 10. NXDOMAIN Analysis — Top Clients
+
+```spl
+index=main sourcetype=ICC_DNS
+| rex field=_raw "^\S+\s+\S+\s+(?<client_ip>\S+)"
+| rex field=_raw "^(?:\S+\s+){14}(?<response_code>\S+)"
+| search response_code="NXDOMAIN"
+| stats count by client_ip
+| sort - count
+| head 20
+```
+
+## 11. Compare Two DNS Clients
+
+```spl
+index=main sourcetype=ICC_DNS
+| rex field=_raw "^(?<timestamp>\S+)\s+(?<uid>\S+)\s+(?<client_ip>\S+)\s+(?<client_port>\S+)\s+(?<dns_server>\S+)\s+(?<dns_port>\S+)\s+(?<protocol>\S+)\s+(?<transaction_id>\S+)\s+(?<query_name>.*?)\s+(?<query_class>\d+)\s+(?<query_class_name>\S+)\s+(?<query_type>\d+)\s+(?<query_type_name>\S+)\s+(?<rtt>\S+)\s+(?<response_code>\S+)"
+| search response_code="NXDOMAIN" (client_ip="192.168.202.103" OR client_ip="192.168.202.138")
+| stats count as total_failed_queries dc(query_name) as unique_failed_names by client_ip
+| sort client_ip
+```
+
+## 12. Investigate a Specific Client's Failed DNS Queries
+
+Replace the client IP if investigating a different system.
+
+```spl
+index=main sourcetype=ICC_DNS
+| rex field=_raw "^\S+\s+\S+\s+(?<client_ip>\S+)"
+| rex field=_raw "^(?:\S+\s+){14}(?<response_code>\S+)"
+| search response_code="NXDOMAIN" client_ip="192.168.202.138"
+| stats count by client_ip
+```
+
+---
+
+**Note:** These queries were used for the project investigation. Field extraction and results depend on the dataset structure and the Splunk index and sourcetype settings.
