@@ -4,8 +4,6 @@
 
 \*\*Author:\*\* Gaurav Kamble  
 
-\*\*Institution:\*\* Indian Cyber Club  
-
 \*\*Role:\*\* SOC Analyst Level 1 (L1)  
 
 \*\*Project Date:\*\* 12 December 2026
